@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Die Fußwerkstatt</title>
+<meta name="claude:search" content="Atmosphärisches 3D-Ego-Spiel in einer düsteren Werkstatt mit Ziegelwänden, Werkbank, Regalen und Shop-Tresen. In einem Graben liegen Füße, man greift einen Fuß, zwickt mit der Nagelzange die Zehennägel ab und sucht den einen goldenen Fuß, ähnlich wie Nadel im Heuhaufen. Mit gepflegten Füßen mit Gelnägeln, Pilzfüßen mit Minusgeld, sichtbaren Azubis, Combos, Upgrades, Sound und Partikeln. Maus und Tastatur.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#070605;--panel:rgba(18,14,10,.78);--ink:#f4ece2;--acc:#e8933a;--mute:#b3a493;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#070605}}
+:root[data-theme="dark"]{--bg:#070605}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 48%,rgba(0,0,0,.7) 100%)}
+#flash{position:fixed;inset:0;pointer-events:none;background:#ffe9a0;opacity:0;transition:opacity 1.2s}
+.p{position:fixed;background:var(--panel);border-radius:10px;padding:6px 12px}
+#top{top:calc(env(safe-area-inset-top,0px) + 8px);left:8px;font-size:15px}#top b{color:var(--acc)}
+#hi{top:calc(env(safe-area-inset-top,0px) + 8px);right:8px;text-align:right}
+#cb{top:calc(env(safe-area-inset-top,0px) + 52px);left:8px;color:#ff9a2e;font-weight:700;display:none}
+#pr{left:50%;bottom:14%;transform:translateX(-50%);display:none}
+#cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(255,255,255,.75);transition:all .1s}
+#cross.hot{width:16px;height:16px;margin:-8px;background:none;border:2px solid #ffd24a}
+#ctl{left:8px;bottom:calc(env(safe-area-inset-bottom,0px) + 8px);font-size:12px;color:var(--mute)}
+.pop{position:fixed;left:50%;top:40%;font-weight:800;font-size:30px;text-shadow:0 2px 10px #000;pointer-events:none;white-space:nowrap;animation:up 1.5s ease-out forwards}
+@keyframes up{from{opacity:1;transform:translate(-50%,0) scale(.6)}18%{transform:translate(-50%,-12px) scale(1.15)}to{opacity:0;transform:translate(-50%,-120px) scale(1)}}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.84);display:flex;align-items:center;justify-content:center;padding:20px;z-index:9;text-align:center}
+.ov>div{background:#1d1711;border:1px solid #4a3a2a;border-radius:16px;padding:24px;max-width:480px}
+.ov h2{margin:0 0 8px}.ov p{color:var(--mute);margin:6px 0}
+button{border:0;border-radius:8px;background:var(--acc);color:#fff;font-weight:600;padding:9px 16px;font-size:14px;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+#shopUI,#win{display:none}#shopL{max-height:58vh;overflow:auto}
+.up{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;margin:8px 0;padding:8px 10px;background:#2a2118;border-radius:10px}
+.up small{color:var(--mute);display:block}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas><div id="vig"></div><div id="flash"></div>
+<div class="p" id="top">💰 <b id="sM">0 €</b> · ✂ Gezwickt: <span id="sC">0</span> · Im Graben: <span id="sL">0</span></div>
+<div class="p" id="cb"></div><div class="p" id="hi"></div><div id="cross"></div><div class="p" id="pr"></div>
+<div class="p" id="ctl">WASD laufen · Shift rennen · Linksklick greifen/zwicken · Rechtsklick wegwerfen · E am Shop-Tresen</div>
+<div class="ov" id="start"><div><h2>🦶 Die Fußwerkstatt</h2><p>Im Graben liegen hunderte Füße. Der goldene Fuß taucht erst auf, wenn du im Shop die Goldfuß-Suchlizenz kaufst. Bis dahin: zwicken, Geld verdienen, Kran, Roboter, Polierer und eine Fabrik bauen.</p><p>Greife einen Fuß, zwicke die Nägel, kassiere und wirf ihn weg. Zwicke schnell hintereinander für Combos. Im Shop am rechten Tresen kaufst du Upgrades.</p><p>Vorsicht vor Pilzfüßen mit grünlicher Haut und gelben Nägeln: Wer sie zwickt, zahlt drauf!</p><p>Maus und Tastatur nötig. Ton an!</p><button id="go">Klicken zum Starten</button></div></div>
+<div class="ov" id="shopUI"><div><h2>🛒 Zwick-Shop</h2><p id="shopM"></p><div id="shopL"></div><button id="shopX">Zurück in die Werkstatt (E)</button></div></div>
+<div class="ov" id="win"><div><h2>🏆 GOLDENER FUSS!</h2><p id="winT"></p><button id="again">Nochmal spielen</button></div></div>
+<script src="three.min.js"></script>
+<script>
+const R=THREE,$=i=>document.getElementById(i),cv=$('cv'),NF=150,PI=Math.PI;
+const rd=new R.WebGLRenderer({canvas:cv,antialias:true});rd.setPixelRatio(Math.min(devicePixelRatio,2));
+rd.shadowMap.enabled=true;rd.shadowMap.type=R.PCFSoftShadowMap;rd.toneMapping=R.ACESFilmicToneMapping;rd.toneMappingExposure=1.25;rd.outputEncoding=R.sRGBEncoding;
+const scene=new R.Scene();scene.background=new R.Color(0x070605);scene.fog=new R.FogExp2(0x070605,.026);
+const cam=new R.PerspectiveCamera(72,1,.05,60);cam.rotation.order='YXZ';scene.add(cam);
+function tex(w,h,fn){const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);const t=new R.CanvasTexture(c);t.wrapS=t.wrapT=R.RepeatWrapping;t.encoding=R.sRGBEncoding;t.anisotropy=8;return t}
+const nz=(g,w,h,a,n)=>{for(let i=0;i<n;i++){const v=Math.random()*255|0;g.fillStyle='rgba('+v+','+v+','+v+','+a+')';g.fillRect(Math.random()*w,Math.random()*h,2,2)}};
+const brick=tex(256,256,(g,w,h)=>{g.fillStyle='#241a15';g.fillRect(0,0,w,h);for(let r=0;r<8;r++)for(let c=-1;c<5;c++){g.fillStyle='hsl('+(8+Math.random()*8)+','+(28+Math.random()*18)+'%,'+(24+Math.random()*16)+'%)';g.fillRect(c*64+(r%2?32:0)+2,r*32+2,60,28)}nz(g,w,h,.2,5000)});
+const conc=tex(256,256,(g,w,h)=>{g.fillStyle='#5d5a55';g.fillRect(0,0,w,h);nz(g,w,h,.22,8000);for(let i=0;i<8;i++){const x=Math.random()*w,y=Math.random()*h,r=g.createRadialGradient(x,y,2,x,y,46);r.addColorStop(0,'rgba(15,10,6,.4)');r.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=r;g.fillRect(0,0,w,h)}g.strokeStyle='rgba(0,0,0,.35)';g.lineWidth=1;for(let i=0;i<3;i++){g.beginPath();let x=Math.random()*w,y=Math.random()*h;g.moveTo(x,y);for(let k=0;k<8;k++){x+=Math.random()*30-10;y+=Math.random()*26-10;g.lineTo(x,y)}g.stroke()}});
+const wood=tex(128,128,(g,w,h)=>{g.fillStyle='#6a4a2c';g.fillRect(0,0,w,h);for(let i=0;i<46;i++){g.fillStyle='rgba('+(Math.random()<.5?'30,15,5':'160,110,64')+',.18)';g.fillRect(0,Math.random()*h,w,1+Math.random()*2)}});
+const skinB=tex(128,128,(g,w,h)=>{g.fillStyle='#888';g.fillRect(0,0,w,h);nz(g,w,h,.6,5000)});skinB.repeat.set(3,3);
+const sockT=tex(64,64,(g,w,h)=>{g.fillStyle='#f2efe8';g.fillRect(0,0,w,h);g.fillStyle='#c0392b';g.fillRect(0,8,w,5);g.fillRect(0,18,w,5);nz(g,w,h,.12,500)});
+const M=o=>new R.MeshStandardMaterial(o),rep=(t,x,y)=>{const c=t.clone();c.needsUpdate=true;c.repeat.set(x,y);return c};
+const surf=(t,x,y,o)=>{const m=rep(t,x,y);return M(Object.assign({map:m,bumpMap:m,bumpScale:1.4,roughness:.9},o))};
+const woodM=surf(wood,1,1,{bumpScale:.4,roughness:.75}),ceilM=M({color:0x1c1816,roughness:1}),dark=M({color:0x2a2b2e,metalness:.7,roughness:.45}),steelM=M({color:0xc9ced2,metalness:.9,roughness:.28});
+function box(w,h,d,x,y,z,m,sh){const o=new R.Mesh(new R.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.receiveShadow=true;o.castShadow=sh!==false;scene.add(o);return o}
+function cy(rt,rb,h,x,y,z,m,s){const o=new R.Mesh(new R.CylinderGeometry(rt,rb,h,s||16),m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;scene.add(o);return o}
+const B=[];function solid(x0,x1,z0,z1){B.push([x0,x1,z0,z1])}
+/* Raum: Wände, Decke, Boden (kein Boden-Überlapp mit Graben) */
+const bw=(w,h,d,x,y,z,rx)=>box(w,h,d,x,y,z,surf(brick,rx,6.7),false);
+bw(14.4,4.2,.2,0,2.1,-5.1,16);bw(14.4,4.2,.2,0,2.1,5.1,16);bw(.2,4.2,10,-7.1,2.1,0,11.4);bw(.2,4.2,10,7.1,2.1,0,11.4);box(14.4,.2,10.4,0,4.1,0,ceilM,false);
+const fl=(w,d)=>surf(conc,w/2,d/2,{roughness:.8});
+box(14,1,6.5,0,-.5,1.75,fl(14,6.5),false);box(4,1,3.5,-5,-.5,-3.25,fl(4,3.5),false);box(4,1,3.5,5,-.5,-3.25,fl(4,3.5),false);box(6,1,1.5,0,-.5,-4.25,fl(6,1.5),false);
+box(6,.2,2,0,-1,-2.5,M({color:0x2a2724,roughness:1}),false);
+const yel=M({color:0xd9b300,roughness:.6});[[6.2,.12,0,-1.44],[6.2,.12,0,-3.56]].forEach(a=>box(a[0],.012,a[1],a[2],.006,a[3],yel,false));[-3.06,3.06].forEach(x=>box(.12,.012,2.2,x,.006,-2.5,yel,false));
+solid(-3,3,-3.5,-1.5);
+/* Props */
+function toolbox(x,y,z){box(.5,.22,.25,x,y+.11,z,M({color:0xb02a20,roughness:.5}));box(.52,.03,.27,x,y+.23,z,M({color:0x7e1c15}));const h=new R.Mesh(new R.TorusGeometry(.1,.012,6,16,PI),dark);h.position.set(x,y+.24,z);scene.add(h)}
+function jar(x,y,z,c){const g=M({color:c,transparent:true,opacity:.5,roughness:.1,metalness:.1});cy(.075,.075,.18,x,y+.09,z,g,14);cy(.08,.08,.03,x,y+.2,z,steelM,14)}
+function hammer(x,y,z,ry){const g=new R.Group();const h=new R.Mesh(new R.CylinderGeometry(.014,.016,.34,8),woodM);h.rotation.z=PI/2;const hd=new R.Mesh(new R.BoxGeometry(.1,.05,.05),dark);hd.position.x=.17;g.add(h,hd);g.position.set(x,y,z);g.rotation.y=ry;g.traverse(o=>o.castShadow=true);scene.add(g)}
+function barrel(x,z,c){cy(.34,.34,.9,x,.45,z,M({color:c,metalness:.6,roughness:.5}),20);[.15,.45,.75].forEach(y=>{const t=new R.Mesh(new R.TorusGeometry(.345,.014,6,24),dark);t.rotation.x=PI/2;t.position.set(x,y,z);scene.add(t)});solid(x-.38,x+.38,z-.38,z+.38)}
+function crate(x,z,s,y){y=y||0;box(s,s,s,x,y+s/2,z,woodM);[.14,.86].forEach(k=>box(s*1.03,.07*s/.8,s*1.03,x,y+s*k,z,M({color:0x4a3220,roughness:.9})));if(!y)solid(x-s/2,x+s/2,z-s/2,z+s/2)}
+box(1.1,.12,6.4,-6.45,.9,0,woodM);box(.9,.05,6.2,-6.45,.35,0,woodM);[-3,3].forEach(z=>[-6.9,-6.0].forEach(x=>box(.08,.9,.08,x,.45,z,dark)));solid(-7,-5.9,-3.2,3.2);
+toolbox(-6.4,.96,-2.4);toolbox(-6.5,.96,2.5);hammer(-6.4,1.0,-1.2,.4);hammer(-6.5,1.0,1.4,-.6);
+box(.2,.18,.28,-6.55,1.05,.2,dark);cy(.02,.02,.2,-6.55,1.17,.2,steelM,8);
+for(let i=0;i<6;i++)jar(-6.6+Math.random()*.3,.96,-.4+i*.18-1.4,[0x88aa77,0xaa7766,0x7799bb][i%3]);
+const clipM=new R.Mesh(new R.BoxGeometry(.2,.02,.03),steelM);clipM.position.set(-6.3,.97,.9);clipM.rotation.y=.5;scene.add(clipM);
+barrel(-6,-4.2,0x24384f);barrel(-5.3,-4.3,0x5a2a22);barrel(6,-4.3,0x2f4a2c);crate(4.5,-4.4,.8);crate(3.7,-4.5,.7);crate(4.2,-4.42,.6,.8);
+[[-5,-4.8],[5.2,-4.8]].forEach(p=>{[.15,.8,1.45,2.1].forEach((y,k)=>{box(2.2,.05,.4,p[0],y+.2,p[1],woodM);if(k<3)for(let i=0;i<4;i++){if(Math.random()<.5)box(.22+Math.random()*.2,.2+Math.random()*.15,.28,p[0]-.8+i*.5,y+.35,p[1],M({color:[0x8a2b22,0x2d5a8a,0x777,0xb3892c][i%4],roughness:.7}));else jar(p[0]-.8+i*.5,y+.22,p[1],[0x88aa77,0xaa7766,0x7799bb,0xccaa55][i])}});[-1.05,1.05].forEach(o=>box(.05,2.4,.4,p[0]+o,1.2,p[1],dark))});
+box(1.2,1.1,3.4,6.2,.55,.8,woodM);box(1.25,.06,3.45,6.2,1.13,.8,M({color:0x3b2a1a,roughness:.5}));solid(5.5,7,-1,2.6);
+box(.4,.28,.4,6.2,1.3,1.6,dark);box(.3,.18,.04,6.0,1.5,1.6,M({color:0x113322,emissive:0x1a8c4a,roughness:.4}));cy(.07,.08,.04,6.0,1.17,.3,steelM,12);
+for(let i=0;i<5;i++)jar(6.45,1.14,-.5+i*.4+.2,[0xff8844,0x44ccff,0xff55aa,0x77ee66,0xeedd44][i]);
+[1.4,1.9].forEach(y=>{box(.3,.04,3.2,6.85,y+.4,.8,woodM);for(let i=0;i<7;i++)jar(6.85,y+.42,-.6+i*.45,[0xff8844,0x44ccff,0xff55aa,0x77ee66,0xeedd44,0xaa66ff,0xff4444][i])});
+const sign=new R.Mesh(new R.PlaneGeometry(2.4,.8),new R.MeshBasicMaterial({map:tex(256,96,(g,w,h)=>{g.fillStyle='#0c1a10';g.fillRect(0,0,w,h);g.font='bold 52px sans-serif';g.textAlign='center';g.fillStyle='#4dff88';g.shadowColor='#4dff88';g.shadowBlur=14;g.fillText('SHOP',w/2,64)})}));sign.position.set(6.97,3.05,.8);sign.rotation.y=-PI/2;scene.add(sign);
+function poster(x,y,z,ry,w,h,lines,bg,fg){const m=new R.Mesh(new R.PlaneGeometry(w,h),M({map:tex(256,Math.round(256*h/w),(g,W,H)=>{g.fillStyle=bg;g.fillRect(0,0,W,H);g.fillStyle=fg;g.textAlign='center';g.font='bold 30px sans-serif';lines.forEach((l,i)=>g.fillText(l,W/2,44+i*40))}),roughness:.9}));m.position.set(x,y,z);m.rotation.y=ry;scene.add(m)}
+poster(-6.97,2.5,2.4,PI/2,.9,1.2,['WANTED','🦶','DER GOLDENE','FUSS','1.000.000 €'],'#d9c28a','#3b2a14');poster(-1.5,2.4,-4.97,0,1,.8,['REGEL NR. 1','Erst zwicken,','dann kassieren'],'#e8e0cf','#7a1d14');
+const door=box(1.2,2.3,.08,-3,1.15,4.94,M({color:0x3a2a1c,roughness:.8}));cy(.03,.03,.08,-2.55,1.1,4.88,steelM,10).rotation.x=PI/2;
+box(.6,.2,.04,-3,2.55,4.93,new R.MeshBasicMaterial({color:0x2bd46a}));
+box(.05,1.2,1.7,-6.97,2.5,-1.2,M({color:0x131a24,emissive:0x1b3a66,roughness:.2}),false);
+const wf=M({color:0x2a2420});[[.08,.05,1.8,2.5,0],[.08,.06,1.8,3.12,0],[.08,.06,1.8,1.88,0],[.08,1.3,.06,2.5,-.9],[.08,1.3,.06,2.5,.9],[.08,1.3,.05,2.5,0]].forEach(a=>box(a[0],a[1],a[2],-6.94,a[3],-1.2+a[4],wf,false));
+cy(.25,.2,.6,-4.5,.3,4.4,dark,14);
+[3.6].forEach(y=>cy(.07,.07,14,0,y,-4.5,M({color:0x4a4f55,metalness:.7,roughness:.5}),10).rotation.z=PI/2);[-4,0,4].forEach(x=>{const t=new R.Mesh(new R.TorusGeometry(.09,.02,6,12),dark);t.position.set(x,3.6,-4.5);scene.add(t)});
+const ckF=cy(.3,.3,.04,0,3.1,-4.88,M({color:0xf4f0e6,roughness:.6}),28);ckF.rotation.x=PI/2;const ckH=box(.02,.2,.01,0,3.1,-4.84,dark,false),ckM=box(.015,.27,.01,0,3.1,-4.84,dark,false);ckH.geometry.translate(0,.08,0);ckM.geometry.translate(0,.11,0);
+/* Licht */
+scene.add(new R.HemisphereLight(0x9aa6b4,0x2a1f16,.32));
+const lamps=[];[[-4,1],[4,1]].forEach(p=>{const l=new R.PointLight(0xffd9a0,1,15,1.2);l.position.set(p[0],3.3,p[1]);scene.add(l);lamps.push(l)});
+const lampM=M({color:0x1e1e1e,roughness:.6,side:R.DoubleSide});
+[[-4,1],[4,1],[0,-2.4]].forEach(p=>{const s=new R.Mesh(new R.ConeGeometry(.4,.3,16,1,true),lampM);s.position.set(p[0],3.55,p[1]);scene.add(s);const b=new R.Mesh(new R.SphereGeometry(.09,10,8),new R.MeshBasicMaterial({color:0xfff0d6}));b.position.set(p[0],3.42,p[1]);scene.add(b);cy(.01,.01,.6,p[0],3.85,p[1],lampM,6)});
+const spot=new R.SpotLight(0xffe2b8,2.6,14,1.05,.6,1);spot.position.set(0,3.4,-2.4);spot.target.position.set(0,-.7,-2.5);spot.castShadow=true;spot.shadow.mapSize.set(2048,2048);spot.shadow.bias=-.0004;spot.shadow.normalBias=.03;scene.add(spot,spot.target);
+const pitL=new R.PointLight(0xffc88a,.9,6,1.4);pitL.position.set(0,.5,-2.5);scene.add(pitL);const moon=new R.PointLight(0x6f8fc0,.7,10,1.2);moon.position.set(-6,2.5,-1.2);scene.add(moon);
+const head=new R.PointLight(0xffe6c8,.5,4,1);cam.add(head);
+const shaft=new R.Mesh(new R.ConeGeometry(2.1,3.9,28,1,true),new R.MeshBasicMaterial({color:0xffe6b8,transparent:true,opacity:.05,blending:R.AdditiveBlending,depthWrite:false,side:R.DoubleSide,fog:false}));shaft.position.set(0,1.45,-2.4);scene.add(shaft);
+const dN=260,dg=new R.BufferGeometry(),dp=new Float32Array(dN*3);for(let i=0;i<dN;i++){dp[i*3]=(Math.random()-.5)*5;dp[i*3+1]=Math.random()*3.4;dp[i*3+2]=-2.4+(Math.random()-.5)*4}dg.setAttribute('position',new R.BufferAttribute(dp,3));
+scene.add(new R.Points(dg,new R.PointsMaterial({color:0xfff0d0,size:.025,transparent:true,opacity:.55,blending:R.AdditiveBlending,depthWrite:false})));
+/* Füße */
+const bg=new R.SphereGeometry(1,40,28),PP=bg.attributes.position;
+for(let i=0;i<PP.count;i++){const x=PP.getX(i),y=PP.getY(i),z=PP.getZ(i),t=(z+1)/2,s=Math.sin(PI*t),w=.25*(t<.3?1:1-.5*((t-.3)/.7));
+PP.setXYZ(i,x*w,y<0?y*.045+.035*s+Math.max(0,x)*.1*s:y*.13*(1+.8*s),z*.64)}bg.computeVertexNormals();
+const tG=new R.SphereGeometry(1,14,10),TX=[-.12,-.03,.04,.1,.15],TZ=[-.63,-.66,-.62,-.57,-.52],TR=[.08,.056,.05,.045,.04];
+const NC=[0xd81b3a,0xff8fb8,0x1a1a22,0x4aa3ff,0xb97cff,0xe9d3c0,0xff4f93,0x2fd1a5,0xff7a2e],NMC={},NM=c=>NMC[c]||(NMC[c]=new R.MeshPhysicalMaterial({color:c,roughness:.08,metalness:.05,clearcoat:1,clearcoatRoughness:.04}));
+const FN=M({color:0x9b7a2c,roughness:.9,bumpMap:skinB,bumpScale:1.5}),TIP=M({color:0xffffff,roughness:.1}),GEM=M({color:0xffffff,metalness:1,roughness:0,emissive:0x555566}),PATCH=[M({color:0xe8e4b0,roughness:1}),M({color:0x88a850,roughness:1})],GOLDR=M({color:0xffd24a,metalness:1,roughness:.2});
+const skins=[0xf5d5bd,0xf0c4a0,0xe0aa84,0xcf9468,0xa8714a,0x7a4a2e].map(c=>M({color:c,roughness:.5,bumpMap:skinB,bumpScale:.25,emissive:0x1f0c06})),goldM=M({color:0xffc400,metalness:1,roughness:.2,emissive:0x553300}),sockMs=[0xffffff,0xffb6cc,0x555566,0xa9d4ff].map(c=>M({map:sockT,color:c,roughness:1})),sockG=new R.CylinderGeometry(.1,.12,.5,16);
+function mk(detail,mat,o){o=o||{ncol:0xd81b3a,sock:0};const g=new R.Group(),b=new R.Mesh(bg,mat);b.userData.skin=1;g.add(b);g.body=b;g.nails=[];
+for(let i=0;i<5;i++){const r=TR[i],t=new R.Mesh(tG,mat);t.scale.set(r,r*.8,r*1.5);t.position.set(TX[i],.012,TZ[i]);t.rotation.y=(i-1)*-.06;t.userData.skin=1;g.add(t);
+const L=o.fun?.8:1.15+((i*37)%5)*.08+Math.random()*.25,hf=r*.62*L,base=o.fun?FN:NM(o.fr?0xf3d6cf:o.ncol),n=new R.Mesh(tG,detail?base.clone():base);
+n.scale.set(r*.72,r*(o.fun?.5:.2),hf);n.position.set(TX[i],.012+r*.72,TZ[i]-r*.45);n.rotation.x=.08;n.userData={z0:n.position.z,half:hf};g.add(n);if(detail)g.nails.push(n);
+if(o.fr&&!o.fun){const tp=new R.Mesh(tG,TIP);tp.scale.set(r*.74,r*.21,hf*.33);tp.position.set(TX[i],n.position.y+.001,n.position.z-hf*.68);g.add(tp);n.userData.tip=tp}
+if(o.gem&&i==0&&!o.fun){const gm=new R.Mesh(tG,GEM);gm.scale.setScalar(r*.2);gm.position.set(TX[0],n.position.y+r*.18,n.position.z+hf*.2);g.add(gm)}}
+if(o.ring&&!o.fun){const rg=new R.Mesh(new R.TorusGeometry(.05,.009,8,16),GOLDR);rg.position.set(TX[1],.012,TZ[1]+.1);g.add(rg)}
+if(o.fun)for(let k=0;k<9;k++){const xn=(Math.random()-.5)*1.2,zn=-.8+Math.random()*1.5,t=(zn+1)/2,w=.25*(t<.3?1:1-.5*((t-.3)/.7)),yy=Math.sqrt(Math.max(0,1-xn*xn-zn*zn))*.13*(1+.8*Math.sin(PI*t)),pm=new R.Mesh(tG,PATCH[k%2]);pm.scale.set(.03+Math.random()*.035,.01,.03+Math.random()*.035);pm.position.set(xn*w,yy,zn*.64);g.add(pm)}
+{const hl=new R.Mesh(tG,mat);hl.scale.set(.2,.1,.17);hl.position.set(.01,.045,.42);hl.userData.skin=1;g.add(hl);const bp=new R.Mesh(tG,mat);bp.scale.set(.21,.075,.16);bp.position.set(0,.04,-.33);bp.userData.skin=1;g.add(bp);for(let i=0;i<5;i++){const tt=new R.Mesh(tG,mat);tt.scale.set(TR[i]*.85,TR[i]*.7,TR[i]*.9);tt.position.set(TX[i],.01,TZ[i]-TR[i]*1.1);tt.userData.skin=1;g.add(tt)}}
+const s=new R.Mesh(sockG,sockMs[o.sock||0]);s.rotation.x=.35;s.position.set(0,.2,.45);g.add(s);const c=new R.Mesh(new R.TorusGeometry(.105,.02,8,18),sockMs[o.sock||0]);c.rotation.x=PI/2+.35;c.position.set(0,.43,.54);g.add(c);return g}
+/* Hände */
+const skinH=M({color:0xe0ac86,roughness:.55,bumpMap:skinB,bumpScale:.3,emissive:0x1c0a05}),sleeveM=M({color:0x2d4a73,roughness:.9});
+function cyl(r1,r2,l){const o=new R.CylinderGeometry(r2,r1,l,14);o.translate(0,l/2,0);o.rotateX(PI/2);return o}
+function finger(m,x,len,c){const g=new R.Group();g.position.set(x,0,-.05);let p=g;for(let k=0;k<3;k++){const s=new R.Mesh(new R.CylinderGeometry(.0105,.0095,len,8),m);s.rotation.x=PI/2;s.position.z=-len/2;const j=new R.Group();j.add(s,new R.Mesh(new R.SphereGeometry(.0105,8,6),m));j.rotation.x=-c[k];p.add(j);const n=new R.Group();n.position.z=-len;j.add(n);p=n}return g}
+function hand(){const g=new R.Group(),pm=new R.Mesh(new R.SphereGeometry(1,14,10),skinH);pm.scale.set(.045,.018,.05);g.add(pm);
+[[-.03,.034],[-.01,.038],[.01,.036],[.03,.03]].forEach(a=>g.add(finger(skinH,a[0],a[1],[.7,.9,.7])));
+const th=finger(skinH,0,.03,[.4,.5,.4]);th.position.set(.04,0,0);th.rotation.y=-.9;g.add(th);
+g.add(new R.Mesh(cyl(.026,.03,.12),skinH));const s=new R.Mesh(cyl(.04,.045,.5),sleeveM);s.position.z=.1;g.add(s);return g}
+const grip=M({color:0xc0392b,roughness:.5}),clip=new R.Group(),piv=new R.Group();
+const jb=new R.Mesh(new R.BoxGeometry(.018,.006,.09),steelM);jb.position.z=-.045;const ju=jb.clone();ju.position.set(0,.007,-.045);
+const hu=new R.Mesh(new R.BoxGeometry(.02,.008,.2),grip);hu.position.set(0,.011,.1);const hb=hu.clone();hb.position.set(0,-.004,.1);
+piv.add(ju,hu);clip.add(jb,hb,piv);const rh=hand();rh.position.set(0,.026,.1);clip.add(rh);cam.add(clip);
+const REST=new R.Vector3(.26,-.3,-.45),lh=hand();lh.rotation.x=PI/2;cam.add(lh);lh.position.set(-.3,-.42,-.45);clip.position.copy(REST);const LREST=new R.Vector3(-.3,-.42,-.45),LGRIP=new R.Vector3(-.01,-.33,-.52);
+const ring=new R.Mesh(new R.RingGeometry(.22,.25,32),new R.MeshBasicMaterial({color:0xffd24a,transparent:true,opacity:.85,depthTest:false,side:R.DoubleSide}));ring.renderOrder=9;ring.visible=false;scene.add(ring);
+/* Azubis */
+let workers=[];
+const SPOTS=[[-3.5,-2.3],[3.5,-2.3],[-3.5,-3.1],[3.5,-3.1],[-1.8,-4.2],[1.8,-4.2],[-3.5,-1.7],[3.5,-1.7],[0,-4.25],[-3.1,-4.0]],NAMES=['Kevin','Dennis','Chantal','Jörg','Murat','Bernd','Sven','Tim','Ralf','Olaf'];
+function mkWorker(k){const g=new R.Group(),sk=M({color:[0xf0c4a0,0xd9a07a,0xc58c66,0x8d5a3c,0xf7d3b8][k%5],roughness:.6,bumpMap:skinB,bumpScale:.3}),
+ov=M({color:[0x2d5a8a,0xaa3a2a,0x3a6a3a,0xb8892c,0x5a3a7a][k%5],roughness:.85}),sh=M({color:0xe4ddd0,roughness:.9}),hr=M({color:[0x2a1a10,0x6b4a2a,0x151515,0xb89a5a,0x7a3a1a][(k*3)%5],roughness:.8}),wh=M({color:0xffffff,roughness:.3}),bk=M({color:0x111111}),
+bl=(w,h,d,x,y,z,m,p)=>{const o=new R.Mesh(new R.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;p.add(o);return o},
+sp=(r,x,y,z,m,p,sx,sy,sz)=>{const o=new R.Mesh(new R.SphereGeometry(r,14,10),m);o.position.set(x,y,z);o.scale.set(sx||1,sy||1,sz||1);o.castShadow=true;p.add(o);return o},
+cl=(rt,rb,l,m,p)=>{const geo=new R.CylinderGeometry(rt,rb,l,12);geo.translate(0,-l/2,0);const o=new R.Mesh(geo,m);o.castShadow=true;p.add(o);return o};
+[-.1,.1].forEach(x=>{cl(.075,.06,.85,ov,g).position.set(x,.88,0);bl(.12,.08,.26,x,.04,.04,M({color:0x2a211b}),g)});
+const tp=new R.Group();tp.position.y=.9;g.add(tp);bl(.42,.55,.24,0,.28,0,sh,tp);bl(.32,.4,.02,0,.2,.125,ov,tp);[-.1,.1].forEach(x=>bl(.05,.3,.02,x,.45,.125,ov,tp));cl(.05,.05,.08,sk,tp).position.y=.66;
+const hd=new R.Group();hd.position.y=.76;tp.add(hd);sp(.115,0,0,0,sk,hd,1,1.12,1);sp(.02,0,-.01,.115,sk,hd,1,1,1.4);
+[-.04,.04].forEach(x=>{sp(.017,x,.03,.098,wh,hd);sp(.009,x,.03,.113,bk,hd);bl(.05,.01,.01,x,.065,.108,hr,hd)});bl(.05,.008,.01,0,-.055,.105,M({color:0x6a2a2a}),hd);[-1,1].forEach(x=>sp(.025,x*.115,0,0,sk,hd,.5,1,1));
+const v=k%5;if(v==0){const c=new R.Mesh(new R.CylinderGeometry(.12,.12,.05,16),ov);c.position.y=.09;hd.add(c);bl(.15,.01,.1,0,.075,.12,ov,hd)}else if(v==1)sp(.12,0,.05,0,ov,hd,1,.75,1);else if(v==2)[-1,1].forEach(x=>sp(.04,x*.1,.02,-.02,hr,hd));
+else if(v==3){const ym=M({color:0xf2c400,roughness:.5});sp(.125,0,.06,0,ym,hd,1,.75,1);bl(.28,.012,.2,0,.07,0,ym,hd)}else{sp(.12,0,.05,-.015,hr,hd,1,.85,1.05);sp(.04,0,0,-.15,hr,hd,1,1,1.6)}
+if(k%3==0)bl(.07,.015,.015,0,-.03,.11,hr,hd);if(k%4==1)[-.04,.04].forEach(x=>{const t=new R.Mesh(new R.TorusGeometry(.025,.004,6,14),bk);t.position.set(x,.03,.115);hd.add(t)});
+function arm(side){const pv=new R.Group();pv.position.set(side*.26,.5,0);tp.add(pv);cl(.04,.035,.3,sh,pv);const el=new R.Group();el.position.y=-.3;pv.add(el);cl(.035,.03,.27,sk,el);const hn=new R.Group();hn.position.y=-.28;el.add(hn);sp(.04,0,0,0,sk,hn,1,1.2,1);return{pv,el,hn}}
+const aL=arm(-1),aR=arm(1),mf=mk(false,skins[k%6],{ncol:NC[k%NC.length],sock:k%4});mf.scale.setScalar(.22);mf.rotation.set(-.6,PI,0);mf.position.set(0,-.05,.04);mf.visible=false;aL.hn.add(mf);
+const cv2=document.createElement('canvas');cv2.width=256;cv2.height=64;const cx=cv2.getContext('2d');cx.fillStyle='rgba(0,0,0,.6)';cx.fillRect(0,0,256,64);cx.fillStyle='#fff';cx.font='bold 30px sans-serif';cx.textAlign='center';cx.fillText('Azubi '+NAMES[k],128,42);
+const nm=new R.Sprite(new R.SpriteMaterial({map:new R.CanvasTexture(cv2)}));nm.scale.set(.7,.175,1);nm.position.y=2.05;g.add(nm);
+return{g,tp,aL,aR,mf,name:NAMES[k],ph:Math.random()*.15,p0:0,f:null}}
+function spawnWorker(){const k=workers.length;if(k>=SPOTS.length)return;const w=mkWorker(k),sp=SPOTS[k];w.g.position.set(sp[0],0,sp[1]);w.g.rotation.y=Math.atan2(-sp[0],-2.5-sp[1]);scene.add(w.g);workers.push(w)}
+function pick(w){const l=feet.filter(f=>!f.taken);if(!l.length){w.f=null;return}const f=l[Math.floor(Math.random()*l.length)];f.taken=true;f.g.visible=false;w.f=f}
+function pay(w){const f=w.f;w.f=null;if(!f||S.won||S.winning)return;
+if(f.gold){S.winning=true;pop('✨ '+w.name+' fand den goldenen Fuß!','#ffd24a',36);snd('gold');S.slow=2;setTimeout(win,2200);return}
+if(f.fungus){const pen=Math.round(-f.v*(1-.3*S.lv.spray));S.money-=pen;pop('🦠 '+w.name+' hat Pilz! −'+pen+' €','#6dff4a',24);snd('ew');return}
+const v=Math.round(f.v*mult()*.5);S.money+=v;S.cnt++;if(v>=15)pop(w.name+' +'+v+' €','#9fd4ff',22)}
+function animW(w,dt){w.ph+=dt/3;const p=w.ph%1;let bend=.1,ar=-.2,el=-.2,al=-.2,ell=-.2,show=0;
+if(p<.25){const k=ease(p/.25);bend=.1+.9*k;ar=al=-.2-1.2*k;el=ell=-.2-.3*k}
+else if(p<.45){const k=ease((p-.25)/.2);bend=1-.85*k;ar=al=-1.4+.35*k;el=ell=-.5-.4*k;show=1}
+else if(p<.85){const c=Math.sin((p-.45)*70);bend=.15;al=ar=-1.05;ell=-.9;el=-.9+.25*c;show=1}
+else{const k=ease((p-.85)/.15);bend=.15+.1*k;al=ar=-1.05+.8*k;ell=el=-.9;show=k<.4?1:0}
+if(w.p0<.25&&p>=.25)pick(w);if(p<w.p0)pay(w);w.p0=p;
+w.tp.rotation.x=bend;w.aL.pv.rotation.x=al;w.aL.el.rotation.x=ell;w.aR.pv.rotation.x=ar;w.aR.el.rotation.x=el;w.mf.visible=!!(show&&w.f)}
+/* Zustand */
+let S,P={x:0,z:3,yaw:0,pitch:0},feet=[],fly=[],parts=[];
+const pg=new R.BoxGeometry(.012,.003,.02),sg=new R.BoxGeometry(.014,.014,.014);
+function build(){workers.forEach(w=>scene.remove(w.g));workers=[];feet.forEach(f=>scene.remove(f.g));feet=[];if(S&&S.held)cam.remove(S.held.g);
+S={money:0,cnt:0,won:false,held:null,anim:null,lv:{speed:0,value:0,auto:0,radar:0,azubi:0,spray:0,kran:0,robot:0,polish:0,fabrik:0,lic:0},acc:0,rate:0,gi:-1,hover:-1,shop:false,t:0,combo:0,lastT:-99,shake:0,punch:0,slow:0};
+for(let i=0;i<NF;i++){const gold=i==S.gi,fun=!gold&&Math.random()<.12,o={fun,ncol:NC[Math.floor(Math.random()*NC.length)],fr:Math.random()<.25,gem:Math.random()<.4,ring:Math.random()<.3,sock:Math.floor(Math.random()*4)};
+let mat=skins[i%6];if(gold)mat=mat.clone();if(fun){mat=mat.clone();mat.color.lerp(new R.Color(0x9aa86a),.4);mat.emissive.setHex(0x16300a)}
+const g=mk(false,mat,o),x=(Math.random()+Math.random()-1)*2.7;
+g.position.set(x,-.8+Math.random()*.4+(1-Math.abs(x)/3)*.3*Math.random(),-2.5+(Math.random()+Math.random()-1)*.85);g.rotation.set((Math.random()-.5)*1.3,Math.random()*6.28,(Math.random()-.5)*1.3);g.scale.setScalar(.3);g.body.castShadow=true;g.body.userData.i=i;g.traverse(m=>{if(m.isMesh)m.receiveShadow=true});scene.add(g);
+const r=Math.random();feet.push({g,mat,gold,fungus:fun,o,taken:false,v:gold?1e6:fun?-(25+Math.floor(Math.random()*120)):r<.05?100+Math.floor(Math.random()*400):r<.2?15+Math.floor(Math.random()*45):1+Math.floor(Math.random()*12)})}
+P.x=0;P.z=3;P.yaw=0;P.pitch=0;$('win').style.display='none';$('flash').style.opacity=0}
+const mult=()=>1+.3*S.lv.value;
+const ups=[{id:'speed',n:'Zangen-Tempo',d:'Schnelleres Zwicken',max:5,c:l=>Math.round(40*Math.pow(1.8,l))},
+{id:'value',n:'Profi-Nagelzange',d:'+30 % Wert pro Fuß',max:10,c:l=>Math.round(60*Math.pow(1.7,l))},
+{id:'auto',n:'Auto-Zwick',d:'Ein Klick zwickt alle 5 Nägel',max:1,c:l=>250},
+{id:'radar',n:'Goldnagel-Lupe',d:'Stufe 1: Goldfuß-Nägel schimmern in der Hand. Stufe 2: Goldfuß glitzert im Graben',max:2,c:l=>Math.round(200*Math.pow(3,l))},
+{id:'spray',n:'Desinfektionsspray',d:'−30 % Strafe bei Pilzfüßen pro Stufe',max:3,c:l=>Math.round(90*Math.pow(2,l))},
+{id:'azubi',n:'Azubi einstellen',d:'Ein sichtbarer Azubi arbeitet für dich: alle 3 s ein Fuß für halben Lohn. Vorsicht, Pilze!',max:10,c:l=>Math.round(120*Math.pow(1.4,l))},
+{id:'kran',n:'🏗 Fuß-Kran',d:'Greift automatisch Füße aus dem Graben (sichtbar über dem Graben)',max:10,c:l=>Math.round(500*Math.pow(1.6,l))},
+{id:'robot',n:'🤖 Zwick-Roboter',d:'Roboterarme zwicken rund um die Uhr (bis zu 3 sichtbar)',max:10,c:l=>Math.round(4000*Math.pow(1.65,l))},
+{id:'polish',n:'✨ Polier-Station',d:'+25 % Maschinen-Erlös pro Stufe',max:8,c:l=>Math.round(15000*Math.pow(1.8,l))},
+{id:'fabrik',n:'🏭 Fuß-Fabrik',d:'Industrieanlage mit Fließband: riesiger Durchsatz',max:5,c:l=>Math.round(200000*Math.pow(1.8,l))},
+{id:'lic',n:'🏅 Goldfuß-Suchlizenz',d:'Erst damit landet der goldene Fuß im Graben (+300 Füße). Maschinen finden ihn nie.',max:1,c:l=>2000000}];
+function shopUI(){$('shopM').textContent='Dein Geld: '+S.money.toLocaleString('de-DE')+' €';$('shopL').innerHTML=ups.map((u,i)=>{const l=S.lv[u.id],m=l>=u.max;return '<div class="up"><div><b>'+u.n+' ('+l+'/'+u.max+')</b><small>'+u.d+'</small></div><button data-i="'+i+'" '+(m||S.money<u.c(l)?'disabled':'')+'>'+(m?'Max':u.c(l).toLocaleString('de-DE')+' €')+'</button></div>'}).join('')}
+$('shopL').addEventListener('click',e=>{const i=e.target.dataset.i;if(i===undefined)return;const u=ups[i],l=S.lv[u.id];if(l<u.max&&S.money>=u.c(l)){S.money-=u.c(l);S.lv[u.id]++;if(u.id=='azubi')spawnWorker();if(u.id=='lic')giveGold();save();snd('cash');shopUI()}});
+function openShop(){S.shop=true;document.exitPointerLock();shopUI();$('shopUI').style.display='flex'}
+function closeShop(){S.shop=false;$('shopUI').style.display='none';cv.requestPointerLock()}
+$('shopX').onclick=closeShop;$('again').onclick=()=>{build();cv.requestPointerLock()};
+/* Sound */
+let ac,ambOn;function A(){ac=ac||new(window.AudioContext||window.webkitAudioContext)();return ac}
+function tone(f,d,ty,v,dl){const t=A().currentTime+(dl||0),o=ac.createOscillator(),g=ac.createGain();o.type=ty||'sine';o.frequency.value=f;g.gain.setValueAtTime(v||.1,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+d)}
+function noise(d,hp,v){const b=A().createBuffer(1,ac.sampleRate*d,ac.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*Math.pow(1-i/a.length,3)*(v||1);const s=ac.createBufferSource(),f=ac.createBiquadFilter();s.buffer=b;f.type='highpass';f.frequency.value=hp;s.connect(f);f.connect(ac.destination);s.start()}
+function snd(t){try{if(t=='snip'){noise(.07,2200);tone(1800,.04,'square',.03)}else if(t=='grab'){tone(90,.12,'sine',.2);noise(.1,400,.4)}else if(t=='cash'){const k=1+Math.min(S.combo,10)*.06;[880,1320,1760].forEach((f,i)=>tone(f*k,.3,'sine',.11,i*.07))}
+else if(t=='epic'){[523,659,784,1047].forEach((f,i)=>tone(f,.9,'triangle',.12,i*.05))}else if(t=='ew'){tone(160,.5,'sawtooth',.12);tone(110,.6,'square',.08,.1)}else if(t=='gold'){[523,659,784,1047,1319,1568,2093].forEach((f,i)=>tone(f,1.4,'triangle',.14,i*.11))}}catch(e){}}
+function amb(){if(ambOn)return;ambOn=1;try{const b=A().createBuffer(1,ac.sampleRate*2,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=b;s.loop=true;f.type='lowpass';f.frequency.value=170;g.gain.value=.05;s.connect(f);f.connect(g);g.connect(ac.destination);s.start();const o=ac.createOscillator(),og=ac.createGain();o.frequency.value=50;og.gain.value=.012;o.connect(og);og.connect(ac.destination);o.start()}catch(e){}}
+function pop(t,c,sz){const e=document.createElement('div');e.className='pop';e.textContent=t;e.style.color=c||'#fff';if(sz)e.style.fontSize=sz+'px';document.body.appendChild(e);setTimeout(()=>e.remove(),1500)}
+function burst(p,col,n,sp){for(let i=0;i<n;i++){const m=new R.Mesh(sg,new R.MeshBasicMaterial({color:col}));m.position.copy(p);scene.add(m);parts.push({m,v:new R.Vector3((Math.random()-.5)*sp,Math.random()*sp*.8,(Math.random()-.5)*sp),t:0,life:.9+Math.random()*.6,s:1})}}
+const ease=k=>k*k*(3-2*k);
+function grab(i){const f=feet[i];if(!f||f.taken||S.held)return;f.taken=true;f.g.visible=false;cam.updateMatrixWorld();
+const wp=new R.Vector3(),wq=new R.Quaternion(),cq=new R.Quaternion();f.g.getWorldPosition(wp);f.g.getWorldQuaternion(wq);cam.getWorldQuaternion(cq);
+const g=mk(true,f.mat,f.o),h={g,f,done:0,t:0,p0:cam.worldToLocal(wp),q0:cq.clone().invert().multiply(wq),p1:new R.Vector3(0,-.04,-.6),q1:new R.Quaternion().setFromEuler(new R.Euler(1.15,0,.12)),gold:f.gold};
+g.position.copy(h.p0);g.quaternion.copy(h.q0);g.scale.setScalar(.3);cam.add(g);S.held=h;snd('grab');S.shake=.01}
+function startClip(){const h=S.held;if(!h||S.anim||h.t<1||h.done>=5)return;const n=h.g.nails[h.done],wp=new R.Vector3();n.getWorldPosition(wp);S.anim={t:0,n,tg:cam.worldToLocal(wp),d:[.3,.1,.22].map(v=>v/(1+.35*S.lv.speed)),cut:false}}
+function act(){if(S.held){if(S.held.done>=5)throwFoot();else startClip()}else if(S.hover>=0)grab(S.hover)}
+function cutNail(n,h){if(h.f.fungus&&h.done==0)fungusHit(h);const u=n.userData,ns=.28;if(u.tip)u.tip.visible=false;n.scale.z*=ns;n.scale.x*=.92;n.position.z=u.z0+u.half*(1-ns);const wp=new R.Vector3();n.getWorldPosition(wp);
+for(let i=0;i<4;i++){const m=new R.Mesh(pg,M({color:n.material.color.getHex(),roughness:.2}));m.position.copy(wp);scene.add(m);parts.push({m,v:new R.Vector3((Math.random()-.5)*.8,.5+Math.random()*.8,(Math.random()-.5)*.8),t:0,life:2.5})}
+snd('snip');S.shake=Math.max(S.shake,.008);S.punch=-1.2;h.done++;if(h.done==5)finish(h)}
+function finish(h){const f=h.f;if(f.fungus){pop('Pilzfuß erledigt. Hände waschen!','#9ad06a',24);return}S.combo=(S.t-S.lastT<22&&S.combo>0)?S.combo+1:1;S.lastT=S.t;const cm=Math.min(3,1+(S.combo-1)*.25),v=Math.round(f.v*mult()*cm),wp=new R.Vector3();h.g.getWorldPosition(wp);S.money+=v;S.cnt++;
+if(h.gold){h.g.traverse(o=>{if(o.userData.skin)o.material=goldM});S.money+=0;pop('✨ GOLDENER FUSS! ✨','#ffd24a',46);snd('gold');burst(wp,0xffd24a,160,5);S.slow=2;S.shake=.04;S.punch=10;$('flash').style.opacity=.85;setTimeout(()=>{$('flash').style.opacity=0},500);setTimeout(win,2600)}
+else{const t=f.v>=100?['EPISCH','#c27bff']:f.v>=15?['SELTEN','#5bb5ff']:null;pop((t?t[0]+'  ':'')+'+'+v.toLocaleString('de-DE')+' €',t?t[1]:'#fff',t?38:30);snd('cash');if(t){snd('epic');burst(wp,t[1]=='#c27bff'?0xc27bff:0x5bb5ff,50,2.5);S.shake=.02;S.punch=4}else burst(wp,0xffd24a,14,1.5);if(S.combo>1)pop('COMBO ×'+S.combo,'#ff9a2e',22)}}
+function flashC(c,o){const e=$('flash');e.style.background=c;e.style.opacity=o;setTimeout(()=>{e.style.opacity=0;setTimeout(()=>e.style.background='#ffe9a0',1300)},300)}
+function fungusHit(h){const f=h.f,pen=Math.round(-f.v*(1-.3*S.lv.spray)),wp=new R.Vector3();S.money-=pen;S.combo=0;S.cnt++;h.g.getWorldPosition(wp);pop('🦠 PILZ! −'+pen+' €','#6dff4a',40);snd('ew');burst(wp,0x7cff4a,80,2.4);S.shake=.03;S.punch=-3;flashC('#3aff3a',.45)}
+function win(){S.won=true;try{localStorage.removeItem('fw')}catch(e){}document.exitPointerLock();$('winT').textContent='Nach '+S.cnt+' gezwickten Füßen hast du den goldenen Fuß gefunden. Dein Vermögen: '+S.money.toLocaleString('de-DE')+' €.';$('win').style.display='flex'}
+function throwFoot(){const h=S.held;if(!h||S.anim)return;S.held=null;const g=h.g,p=new R.Vector3(),q=new R.Quaternion(),d=new R.Vector3();g.updateMatrixWorld();g.getWorldPosition(p);g.getWorldQuaternion(q);cam.remove(g);scene.add(g);g.position.copy(p);g.quaternion.copy(q);g.scale.setScalar(.3);cam.getWorldDirection(d);fly.push({g,v:d.multiplyScalar(5).add(new R.Vector3(0,2,0)),t:0})}
+/* ===== Ausbau: Maschinen, Goldfuß-Lizenz, Nachschub, Speichern ===== */
+const mach={},mt=M({color:0xd9b300,roughness:.5}),bx=(w,h,d,x,y,z,m,p)=>{const o=new R.Mesh(new R.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;p.add(o);return o},cl2=(r,l,x,y,z,m,p,rz)=>{const o=new R.Mesh(new R.CylinderGeometry(r,r,l,14),m);o.position.set(x,y,z);if(rz)o.rotation.z=PI/2;o.castShadow=true;p.add(o);return o};
+{/* Fuß-Kran über dem Graben */
+const g=new R.Group();scene.add(g);mach.kr=g;[-3.3,3.3].forEach(x=>{bx(.14,3.3,.14,x,1.65,-1.3,mt,g);bx(.14,3.3,.14,x,1.65,-3.7,mt,g);bx(.1,.1,2.5,x,3.3,-2.5,mt,g)});
+const br=new R.Group();g.add(br);bx(6.8,.14,.16,0,3.2,0,mt,br);const tr=new R.Group();br.add(tr);bx(.45,.2,.3,0,3.1,0,dark,tr);const cab=cl2(.012,1,0,2.6,0,steelM,tr),claw=new R.Group();tr.add(claw);bx(.2,.06,.2,0,0,0,dark,claw);[-1,1].forEach(s=>{bx(.03,.22,.03,s*.1,-.1,0,steelM,claw).rotation.z=s*.3});
+mach.kra=t=>{br.position.z=-2.5+Math.sin(t*.4)*.8;tr.position.x=Math.sin(t*.7)*2.5;const d=1+(Math.sin(t*1.4)+1)*.7;cab.scale.y=d;cab.position.y=3-d/2;claw.position.y=3-d-.05}}
+/* Zwick-Roboter (bis zu 3) */
+mach.rb=[0,1,2].map(i=>{const g=new R.Group();g.position.set(-1.5+i*2,0,4.35);scene.add(g);bx(.8,.3,.8,0,.15,0,dark,g);const tu=new R.Group();tu.position.y=.3;g.add(tu);cl2(.2,.3,0,.15,0,steelM,tu);const ar=new R.Group();ar.position.y=.35;tu.add(ar);bx(.12,.8,.12,0,.4,0,mt,ar);const fo=new R.Group();fo.position.y=.8;ar.add(fo);bx(.1,.1,.7,0,0,-.35,mt,fo);const j1=bx(.03,.03,.2,-.03,0,-.75,steelM,fo),j2=bx(.03,.03,.2,.03,0,-.75,steelM,fo);bx(.1,.04,.1,.25,.32,.25,new R.MeshBasicMaterial({color:0x44ff66}),g);solid(g.position.x-.5,g.position.x+.5,3.9,4.8);return{g,tu,ar,j1,j2}});
+{/* Polier-Station */
+const g=new R.Group();g.position.set(-4.4,0,-3);scene.add(g);mach.pl=g;bx(.9,.8,.7,0,.4,0,steelM,g);const pv=new R.Group();pv.position.y=.95;g.add(pv);cl2(.32,.16,0,0,0,M({color:0xff8fb8,roughness:.8}),pv,true);bx(.1,.5,.1,0,-.3,0,dark,g);mach.pla=t=>{pv.rotation.x=t*9}}
+{/* Fuß-Fabrik mit Fließband */
+const g=new R.Group();g.position.set(4.9,0,-2.7);scene.add(g);mach.fa=g;bx(2.2,1.6,1.4,0,.8,0,dark,g);bx(2,.3,1.2,0,1.75,0,steelM,g);bx(1.2,.5,.04,0,1.1,.72,new R.MeshBasicMaterial({color:0xff8a1e}),g);cl2(.18,1.6,.7,2.4,0,dark,g);bx(2.4,.12,.5,0,.3,1.1,dark,g);
+const it=[0,1,2,3,4].map(i=>{const o=new R.Mesh(tG,skins[i%6]);o.scale.set(.14,.06,.22);g.add(o);return o}),sm=[0,1,2,3,4,5].map(()=>{const o=new R.Mesh(new R.SphereGeometry(1,8,6),new R.MeshBasicMaterial({color:0x888888,transparent:true,opacity:.3,depthWrite:false}));g.add(o);return o});
+mach.faa=t=>{it.forEach((o,i)=>o.position.set(((t*.5+i/5)%1)*2.2-1.1,.42,1.1));sm.forEach((o,i)=>{const f=(t*.4+i/6)%1;o.position.set(.7+Math.sin(f*6+i)*.15,3.2+f*1.5,0);o.scale.setScalar(.08+f*.35);o.material.opacity=.35*(1-f)})}}
+[mach.kr,mach.pl,mach.fa,...mach.rb.map(r=>r.g)].forEach(o=>o.visible=false);
+function machTick(dt,t){if(!S||S.won)return;const L=S.lv,pm=1+.25*L.polish,fr=L.kran*.15+L.robot*.4+L.fabrik*2;S.rate=fr*20*mult()*pm*.8;S.acc+=fr*dt;let n=0;
+while(S.acc>=1&&n++<5){S.acc-=1;const l=feet.filter(f=>!f.taken&&!f.gold&&!f.fungus);if(!l.length)break;const f=l[Math.random()*l.length|0];f.taken=true;f.g.visible=false;const v=Math.round(f.v*mult()*pm*.8);S.money+=v;S.cnt++;if(v>=60)pop('⚙ +'+v+' €','#9fd4ff',20)}
+S.rt=(S.rt||0)+dt;if(S.rt>.6){S.rt=0;if(feet.filter(f=>!f.taken).length<70)restock()}
+mach.kr.visible=L.kran>0;if(L.kran>0)mach.kra(t);mach.rb.forEach((r,i)=>{const v=i<Math.ceil(L.robot/3.4);r.g.visible=v;if(v){r.tu.rotation.y=Math.sin(t*1.3+i*2)*.9;r.ar.rotation.x=-.5+Math.sin(t*2.6+i)*.4;const c=.05*Math.abs(Math.sin(t*5+i));r.j1.position.x=-.03-c;r.j2.position.x=.03+c}});
+mach.pl.visible=L.polish>0;if(L.polish>0)mach.pla(t);mach.fa.visible=L.fabrik>0;if(L.fabrik>0)mach.faa(t)}
+function restock(){const hf=S.held&&S.held.f;feet.filter(f=>f.taken&&!f.gold&&f!==hf&&!workers.some(w=>w.f===f)).slice(0,50).forEach(f=>{const x=(Math.random()+Math.random()-1)*2.7;f.g.position.set(x,-.8+Math.random()*.4+(1-Math.abs(x)/3)*.3*Math.random(),-2.5+(Math.random()+Math.random()-1)*.85);f.g.rotation.set((Math.random()-.5)*1.3,Math.random()*6.28,(Math.random()-.5)*1.3);f.g.visible=true;f.taken=false;if(!f.fungus){const r=Math.random();f.v=r<.05?100+Math.floor(Math.random()*400):r<.2?15+Math.floor(Math.random()*45):1+Math.floor(Math.random()*12)}})}
+function addFeet(n){for(let k=0;k<n;k++){const i=feet.length,fun=Math.random()<.12,o={fun,ncol:NC[Math.random()*NC.length|0],fr:Math.random()<.25,gem:Math.random()<.4,ring:Math.random()<.3,sock:Math.random()*4|0};let mat=skins[i%6];if(fun){mat=mat.clone();mat.color.lerp(new R.Color(0x9aa86a),.4);mat.emissive.setHex(0x16300a)}const g=mk(false,mat,o),x=(Math.random()+Math.random()-1)*2.7;g.position.set(x,-.8+Math.random()*.4+(1-Math.abs(x)/3)*.3*Math.random(),-2.5+(Math.random()+Math.random()-1)*.85);g.rotation.set((Math.random()-.5)*1.3,Math.random()*6.28,(Math.random()-.5)*1.3);g.scale.setScalar(.3);g.body.castShadow=true;g.body.userData.i=i;g.traverse(m=>{if(m.isMesh)m.receiveShadow=true});scene.add(g);const r=Math.random();feet.push({g,mat,gold:false,fungus:fun,o,taken:false,v:fun?-(25+Math.floor(Math.random()*120)):r<.05?100+Math.floor(Math.random()*400):r<.2?15+Math.floor(Math.random()*45):1+Math.floor(Math.random()*12)})}}
+function giveGold(){addFeet(300);const f=feet.slice(-300).filter(x=>!x.fungus)[Math.floor(Math.random()*200)];f.gold=true;f.v=1e6;f.mat=f.mat.clone();f.g.traverse(o=>{if(o.userData&&o.userData.skin)o.material=f.mat});S.gi=feet.indexOf(f);pop('🏅 Der goldene Fuß liegt jetzt im Graben!','#ffd24a',30)}
+function save(){try{if(S&&!S.won)localStorage.fw=JSON.stringify({m:S.money,c:S.cnt,lv:S.lv})}catch(e){}}
+function loadSave(){try{const s=JSON.parse(localStorage.fw||'null');if(!s)return;S.money=s.m;S.cnt=s.c;Object.assign(S.lv,s.lv);for(let i=0;i<S.lv.azubi;i++)spawnWorker();if(S.lv.lic)giveGold()}catch(e){}}
+setInterval(save,8000);
+
+/* Eingabe */
+const K={};addEventListener('keydown',e=>{K[e.code]=1;if(e.code=='KeyE'){if(S.shop)closeShop();else if(document.pointerLockElement===cv){if(near())openShop();else act()}}});addEventListener('keyup',e=>K[e.code]=0);
+const lock=()=>{cv.requestPointerLock();try{A().resume();amb()}catch(e){}};$('go').onclick=lock;$('start').addEventListener('click',lock);
+document.addEventListener('pointerlockchange',()=>{const l=document.pointerLockElement===cv;if(l)$('start').style.display='none';else if(!S.shop&&!S.won){$('start').style.display='flex';$('go').textContent='Klicken zum Weiterspielen'}});
+addEventListener('mousemove',e=>{if(document.pointerLockElement===cv){P.yaw-=e.movementX*.0022;P.pitch=Math.max(-1.4,Math.min(1.4,P.pitch-e.movementY*.0022))}});
+addEventListener('mousedown',e=>{if(document.pointerLockElement!==cv)return;if(e.button==0)act();if(e.button==2)throwFoot()});addEventListener('contextmenu',e=>e.preventDefault());
+const near=()=>Math.hypot(P.x-6.2,P.z-.8)<2;
+const ok=(x,z)=>Math.abs(x)<6.6&&z>-4.6&&z<4.6&&!B.some(b=>x>b[0]-.3&&x<b[1]+.3&&z>b[2]-.3&&z<b[3]+.3);
+function size(){rd.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener('resize',size);size();
+const ray=new R.Raycaster();ray.far=3.6;const clock=new R.Clock();let bob=0;
+build();loadSave();
+function loop(){const raw=Math.min(clock.getDelta(),.05);if(S.slow>0)S.slow-=raw;const dt=raw*(S.slow>0?.35:1);S.t+=dt;const t=S.t,active=document.pointerLockElement===cv&&!S.won;
+if(active){const f=(K.KeyW?1:0)-(K.KeyS?1:0),s=(K.KeyD?1:0)-(K.KeyA?1:0),l=Math.hypot(f,s)||1,sp=(K.ShiftLeft?5.2:3)*dt,sy=Math.sin(P.yaw),cy2=Math.cos(P.yaw),dx=(-sy*f+cy2*s)/l*sp,dz=(-cy2*f-sy*s)/l*sp;
+if(ok(P.x+dx,P.z))P.x+=dx;if(ok(P.x,P.z+dz))P.z+=dz;if(f||s)bob+=dt*(K.ShiftLeft?11:8)}
+cam.position.set(P.x,1.7+Math.sin(bob)*.025,P.z);cam.rotation.set(P.pitch,P.yaw,0);
+if(S.shake>.0005){cam.position.x+=(Math.random()-.5)*S.shake;cam.position.y+=(Math.random()-.5)*S.shake;cam.rotation.z=(Math.random()-.5)*S.shake*.8;S.shake*=Math.pow(.02,raw)}
+if(Math.abs(S.punch)>.02){S.punch*=Math.pow(.004,raw);cam.fov=72+S.punch;cam.updateProjectionMatrix()}else if(cam.fov!=72){cam.fov=72;cam.updateProjectionMatrix()}
+cam.updateMatrixWorld();
+S.hover=-1;if(!S.held&&active){ray.setFromCamera({x:0,y:0},cam);const hit=ray.intersectObjects(feet.filter(f=>!f.taken).map(f=>f.g.body),false)[0];if(hit)S.hover=hit.object.userData.i}
+$('cross').className=S.hover>=0?'hot':'';if(S.hover>=0){const hp=new R.Vector3();feet[S.hover].g.getWorldPosition(hp);ring.position.copy(hp);ring.lookAt(cam.position);ring.visible=true}else ring.visible=false;
+const pr=$('pr');let txt='';if(S.held){txt=S.held.done>=5?'Linksklick / Rechtsklick: Fuß wegwerfen':'Linksklick: nächsten Nagel zwicken · Rechtsklick: zurückwerfen'}else if(S.hover>=0)txt='Linksklick: Fuß greifen';else if(near())txt='E: Shop öffnen';pr.style.display=txt&&active?'block':'none';pr.textContent=txt;
+const h=S.held;let lt=LREST;
+if(h){lt=LGRIP;if(h.t<1){h.t=Math.min(1,h.t+dt/.45);const k=ease(h.t);h.g.position.lerpVectors(h.p0,h.p1,k);h.g.quaternion.copy(h.q0).slerp(h.q1,k);h.g.scale.setScalar(.3+.1*k)}else{h.g.position.set(Math.sin(t*1.3)*.004,-.04+Math.sin(t*1.7)*.004,-.6)}
+if(S.lv.radar>=1&&h.gold&&h.done<5){const p=.5+.5*Math.sin(t*4);h.g.nails.forEach(n=>n.material.emissive.setRGB(.7*p,.45*p,0))}}
+lh.position.lerp(lt,Math.min(1,dt*8));
+const a=S.anim;let jaw=0;
+if(a){a.t+=dt;const d0=a.d[0],d1=a.d[1],d2=a.d[2],tip=a.tg.clone().add(new R.Vector3(.03,.004,.025));
+if(a.t<d0){const k=ease(a.t/d0);clip.position.lerpVectors(REST,tip,k);jaw=.4*k}
+else if(a.t<d0+d1){clip.position.copy(tip);jaw=.4*(1-(a.t-d0)/d1)}
+else{if(!a.cut){a.cut=true;cutNail(a.n,S.held)}const k=ease(Math.min(1,(a.t-d0-d1)/d2));clip.position.lerpVectors(tip,REST,k);if(a.t>d0+d1+d2){S.anim=null;if(S.lv.auto&&S.held&&S.held.done<5)startClip()}}
+clip.rotation.set(.1,.7,0)}else{clip.position.lerp(REST,Math.min(1,dt*10));clip.rotation.set(.25+Math.sin(t*1.5)*.01,.35,0)}
+piv.rotation.x=jaw;
+parts=parts.filter(p=>{p.t+=dt;p.v.y-=3.2*dt;p.m.position.addScaledVector(p.v,dt);p.m.rotation.x+=dt*6;if(p.m.position.y<.01&&!p.s){p.m.position.y=.01;p.v.set(0,0,0)}if(p.s)p.m.scale.setScalar(Math.max(.01,1-p.t/p.life));if(p.t>p.life){scene.remove(p.m);return false}return true});
+fly=fly.filter(o=>{o.t+=dt;o.v.y-=9.8*dt;o.g.position.addScaledVector(o.v,dt);o.g.rotation.x+=dt*5;o.g.rotation.z+=dt*3;if(o.g.position.y<.05){o.g.position.y=.05;o.v.multiplyScalar(.4)}if(o.t>1.8){scene.remove(o.g);return false}return true});
+workers.forEach(w=>animW(w,dt));
+if(S.lv.radar>=2&&feet[S.gi]){const gf=feet[S.gi];if(!gf.taken){const p=.5+.5*Math.sin(t*3);gf.mat.emissive.setRGB(.5*p,.33*p,0)}}
+feet.forEach(f=>{if(f.fungus&&(!f.taken||(S.held&&S.held.f===f))){const p=.5+.5*Math.sin(t*2+f.g.position.x*3);f.mat.emissive.setRGB(.05+.05*p,.16+.14*p,.04)}});if(S.held&&S.held.f.fungus&&Math.random()<.2){const sp=new R.Vector3();S.held.g.getWorldPosition(sp);burst(sp,0x7cff4a,1,.5)}
+lamps.forEach((l,i)=>{l.intensity=1*(.94+.06*Math.sin(t*37+i*5)*(Math.random()<.04?3:1))});spot.intensity=2.6*(.97+.03*Math.sin(t*41));
+const dpa=dg.attributes.position;for(let i=0;i<dN;i++){dpa.array[i*3+1]+=Math.sin(t+i)*.0006+.0008;if(dpa.array[i*3+1]>3.4)dpa.array[i*3+1]=0;dpa.array[i*3]+=Math.sin(t*.5+i*3)*.0007}dpa.needsUpdate=true;
+const d=new Date();ckH.rotation.z=-((d.getHours()%12)+d.getMinutes()/60)/12*PI*2;ckM.rotation.z=-d.getMinutes()/60*PI*2;
+$('sM').textContent=S.money.toLocaleString('de-DE')+' €'+(S.rate?' (≈+'+S.rate.toFixed(0)+' €/s)':'');$('sM').style.color=S.money<0?'#ff5a4a':'';$('sC').textContent=S.cnt;$('sL').textContent=feet.filter(f=>!f.taken).length;
+const cb=$('cb'),left=22-(S.t-S.lastT);if(S.combo>1&&left>0){cb.style.display='block';cb.textContent='🔥 COMBO ×'+S.combo+' (+'+Math.round((Math.min(3,1+(S.combo-1)*.25)-1)*100)+' %) · '+Math.ceil(left)+' s'}else cb.style.display='none';
+$('hi').style.display=S.held?'block':'none';if(S.held)$('hi').textContent='Nägel gezwickt: '+S.held.done+' / 5';
+machTick(dt,t);rd.render(scene,cam);requestAnimationFrame(loop)}
+loop();
+</script>
+</body>
+</html>
